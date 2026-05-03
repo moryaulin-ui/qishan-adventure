@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旗山藥劑科奇遇</title>
+  
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 載入 React 核心庫 -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- 載入 Babel 以便在瀏覽器中直接編譯 JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* 確保全螢幕顯示且無預設邊距 */
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0c0a09; /* stone-950 */
+    }
+    #root {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <!-- React 遊戲的掛載點 -->
+  <div id="root"></div>
+
+  <!-- 這裡必須是 text/babel，瀏覽器才會正確編譯 -->
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // === 原生 SVG 圖示元件 ===
+    const IconExternalLink = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+    );
+    const IconArrowRight = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+    );
+    const IconChevronDown = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    );
+    const IconVolume2 = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+    );
+    const IconVolumeX = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+    );
+    const IconPlayCircle = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+    );
+    const IconPauseCircle = ({ className }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="10" y1="15" x2="10" y2="9"></line><line x1="14" y1="15" x2="14" y2="9"></line></svg>
+    );
+
+    // === 資源設定區 ===
+    const GAME_ASSETS = {
+    "bgMain": "https://i.meee.com.tw/WVUeXjJ.png",
+    "bgBranch": "https://i.meee.com.tw/wE6meGT.png",
+    "bgm": "https://www.youtube.com/shorts/DYUHFjECVpI",
+    "avatarElder": "https://i.meee.com.tw/Bn3RQ8V.png",
+    "avatarGirl": "https://i.meee.com.tw/teUj0x4.png",
+    "sfxCough": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Cough.ogg",
+    "sfxPageTurn": "https://assets.mixkit.co/sfx/preview/mixkit-page-turn-single-1988.mp3"
+};
+
+    // --- 打字機效果 Hook ---
+    const useTypewriter = (text, speed = 25) => {
+      const [displayedText, setDisplayedText] = useState('');
+      const [isFinished, setIsFinished] = useState(false);
+      const timerRef = useRef(null);
+
+      useEffect(() => {
+        setDisplayedText('');
+        setIsFinished(false);
+        let i = 0;
+        timerRef.current = setInterval(() => {
+          if (i < text.length) {
+            setDisplayedText(text.slice(0, i + 1));
+            i++;
+          } else {
+            clearInterval(timerRef.current);
+            setIsFinished(true);
+          }
+        }, speed);
+        return () => clearInterval(timerRef.current);
+      }, [text, speed]);
+
+      const forceFinish = useCallback(() => {
+        if (timerRef.current) clearInterval(timerRef.current);
+        setDisplayedText(text);
+        setIsFinished(true);
+      }, [text]);
+
+      return { displayedText, isFinished, forceFinish };
+    };
+
+    // --- 劇本資料 ---
+    const MAIN_DIALOGUE = [
+    {
+        "speaker": "長老",
+        "text": "咳咳，年輕人，看你在山門外徘徊許久，可是來報名我宗門的？（撫著花白的鬍鬚，上下打量）",
+        "avatar": "https://i.meee.com.tw/CpsdfvG.png",
+        "voice": "https://youtu.be/kP_wQuGUjPw?si=WAfeW70GOrQhEMhO"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "是的！長老！聽說貴宗門包三餐，還包分配飛劍，我想修仙！我想御劍飛行！（雙眼發光，激動點頭）",
+        "avatar": "https://i.meee.com.tw/TEoW5Qz.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "庸俗！我們修仙之人豈會貪圖這點物質？不過……既然來了就是有緣。入我宗門，需先測根骨。把手伸過來，老夫替你摸骨。（嘴角微抽，眼神閃爍）",
+        "avatar": "https://i.meee.com.tw/6pfreCx.png",
+        "voice": "https://youtu.be/X1WZCTf_2W8?si=RWllx6X1df_Dg6MA"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "長老，您摸仔細點！村口算命的瞎子爺爺說，我是萬中無一的「絕世劍骨」，天生就是要練劍的！（緊張地伸出手臂）",
+        "avatar": "https://i.meee.com.tw/XlIoIlM.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "嘶……這、這骨相！（用力捏了捏瑤思的手腕和肩膀，突然倒抽一口涼氣）",
+        "avatar": "https://i.meee.com.tw/xERaIWh.png",
+        "voice": "https://youtu.be/4P7oSbteXGk?si=BGrqNPGKiz_LhA4y"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "難道瞎子爺爺說的是真的？！我是不是可以直接晉升內門弟子？！（狂喜，心跳加速）",
+        "avatar": "https://i.meee.com.tw/Zz5BSAN.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "不是，你這頸椎前傾也太嚴重了吧！平時沒少低頭看通訊玉簡吧？還有這手腕僵硬的程度……嘖嘖，修仙前建議你先去隔壁「回春堂」找大夫推拿一下，不然以後練劍容易落枕。（搖頭嘆息，神色凝重）",
+        "avatar": "https://i.meee.com.tw/eIkNNOh.png",
+        "voice": "https://youtu.be/WgM8FOfAzPk?si=Y5ZSQwk2lpCy_AYy"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "呃……長老您摸得真準。那……那我這骨骼還能修仙嗎？及格了嗎？（尷尬地撓撓頭）",
+        "avatar": "https://i.meee.com.tw/asMZXcj.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "骨骼嘛，後天還能鍛鍊，勉強算你過關。接下來測試「靈根」，把手放上這塊測靈石，看看你與哪種天地元素共鳴。（從袖口掏出一顆黯淡的透明圓石）",
+        "avatar": "https://i.meee.com.tw/Eu27sQi.png",
+        "voice": "https://youtu.be/Cn9879R6-F4?si=eA_42z7hISmlqFx9"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "哇！好綠啊！長老您看！這是不是傳說中的「木系變異天靈根」？我以後是不是能成為煉丹大師，種植絕世仙草？！（深吸一口氣，將雙手貼上石頭，石頭瞬間爆發出刺眼的綠色光芒）",
+        "avatar": "https://i.meee.com.tw/eY4uEqV.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "哎呀！太好了！純度如此之高的木靈根！簡直是百年難得一見的奇才啊！（猛地手掌，滿滿驚喜）",
+        "avatar": "https://i.meee.com.tw/cZjunK4.png",
+        "voice": "https://youtu.be/N8ClJlFmMHw?si=bKn3of-S6an6EMz9"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "真、真的嗎長老？！那我明天是不是就可以開始學御劍了？（激動到眼淚都快掉下來了）",
+        "avatar": "https://i.meee.com.tw/jkqVWNH.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "御什麼劍！我們旗山藥局正缺人呢！你這木靈根，對木頭的感知力極強，劈柴絕對是一把好手！恭喜你，你被藥局錄取了！（一把將一把生鏽的鐵斧塞進瑤思懷裡）",
+        "avatar": "https://i.meee.com.tw/NjVUCo5.png",
+        "voice": "https://youtu.be/nHCwZ5L-HGc?si=94l1KSM2Fq27WDKL"
+    },
+    {
+        "speaker": "瑤思",
+        "text": "……蛤？說好的絕世劍骨和煉丹大師呢？！長老，我可以退報名費嗎？（抱著斧頭，徹底傻眼）",
+        "avatar": "https://i.meee.com.tw/qzfTqZQ.png"
+    },
+    {
+        "speaker": "長老",
+        "text": "報名費一經繳納概不退還！明天早上卯時記得去旗山報到，山裡蚊蟲多，自帶防蚊草藥啊！下一位！（一改仙風道骨，轉身就走，腳步飛快）",
+        "avatar": "https://i.meee.com.tw/MnmvW7j.png",
+        "voice": "https://youtu.be/62qrX2sj1Qo?si=hbpwRPm925qDSOx2"
+    }
+];
+
+    const BRANCHES = {
+    "A": {
+        "title": "【勤勉打工人】路線",
+        "lines": [
+            {
+                "speaker": "瑤思",
+                "text": "既然是長老的安排，那我就先從劈柴做起吧！說不定這斧法裡藏著驚天劍意？",
+                "avatar": "https://i.meee.com.tw/eIwK85g.png"
+            },
+            {
+                "speaker": "長老",
+                "text": "孺子可教也！這裡有一卷《草本綱目初階》，你先背熟了再說。",
+                "avatar": "https://i.meee.com.tw/XyODjiC.png",
+                "voice": "https://youtu.be/su2r5eqrUvQ?si=rLF_vfCUpMsYybU-"
+            }
+        ],
+        "ending": {
+            "title": "【 劈柴大師的真實歸宿 】",
+            "desc": "與其在這裡砍一輩子的柴，不如將這份勤勉發揮在更有價值的地方！「旗山醫院藥劑科」歡迎踏實肯幹的您："
+        }
+    },
+    "B": {
+        "title": "【靈丹奇才】路線",
+        "lines": [
+            {
+                "speaker": "瑤思",
+                "text": "長老，劈柴太浪費我的才華了，我對藥材的靈氣波動特別敏感，能不能讓我試試調配傷藥？",
+                "avatar": "https://i.meee.com.tw/x5GWVHP.png"
+            },
+            {
+                "speaker": "長老",
+                "text": "哦？那你去看看那堆斷掉的靈芝，能不能用你的木靈根幫它們『續命』？",
+                "avatar": "https://i.meee.com.tw/DVZJSfS.png",
+                "voice": "https://youtu.be/ng6KoB2N-xk?si=UKEQ1dbkUApgYKBV"
+            }
+        ],
+        "ending": {
+            "title": "【 靈丹奇才的現代醫學之路 】",
+            "desc": "您的天賦不該浪費在為斷掉的靈芝續命，現代化的藥學調劑才是您的專屬舞台！「旗山醫院藥劑科」期待您的加入："
+        }
+    },
+    "C": {
+        "title": "【落跑弟子】路線",
+        "lines": [
+            {
+                "speaker": "瑤思",
+                "text": "這宗門太坑了！我要去投奔隔壁的劍宗！",
+                "avatar": "https://i.meee.com.tw/GIXj9HE.png"
+            },
+            {
+                "speaker": "長老",
+                "text": "（淡定）別走了，隔壁劍宗最近也因為缺乏經費，現在全宗門都在兼職送外送呢。",
+                "avatar": "https://i.meee.com.tw/cZgS5wG.png",
+                "voice": "https://youtu.be/YOU1APqZ6ec?si=1z5tdZw9ChiePoHD"
+            }
+        ],
+        "ending": {
+            "title": "【 浪子回頭的絕佳選擇 】",
+            "desc": "外送風吹日曬太辛苦了，這江湖再大，不如找個穩定且受人敬仰的好東家！「旗山醫院藥劑科」的大門為您敞開："
+        }
+    }
+};
+
+    function App() {
+      const [phase, setPhase] = useState('MAIN'); 
+      const [lineIdx, setLineIdx] = useState(0);
+      const [branchId, setBranchId] = useState(null);
+      const [hoveredOption, setHoveredOption] = useState(null);
+      const [hasStarted, setHasStarted] = useState(false);
+      const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+      const [isAutoPlay, setIsAutoPlay] = useState(false); 
+      const [isTTSFinished, setIsTTSFinished] = useState(true); 
+      const [isTransitioning, setIsTransitioning] = useState(false); 
+      
+      const audioRef = useRef(null);
+      const iframeRef = useRef(null);
+      const coughAudioRef = useRef(null); 
+      const pageTurnAudioRef = useRef(null); 
+      const activeUtteranceRef = useRef(null);
+
+      // Youtube 解析與狀態 (解決手機播放問題的關鍵)
+      const getYoutubeId = (url) => {
+        const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
+        return match ? match[1] : null;
+      };
+
+      const youtubeId = GAME_ASSETS.bgm.includes('youtu') ? getYoutubeId(GAME_ASSETS.bgm) : null;
+      const isYoutube = !!youtubeId;
+
+      useEffect(() => {
+        if (!hasStarted) return;
+        const currentLine = phase === 'MAIN' ? MAIN_DIALOGUE[lineIdx] : 
+                            phase === 'BRANCH' ? BRANCHES[branchId].lines[lineIdx] : null;
+
+        if (currentLine && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          setIsTTSFinished(false); 
+          
+          let textToSpeak = currentLine.text.replace(/（.*?）|\(.*?\)/g, '');
+          if (textToSpeak.includes('咳咳')) {
+            if (coughAudioRef.current) {
+              coughAudioRef.current.currentTime = 0;
+              coughAudioRef.current.volume = 0.8;
+              coughAudioRef.current.play().catch(e => console.log("音效播放失敗:", e));
+            }
+            textToSpeak = textToSpeak.replace('咳咳，', '');
+          }
+
+          const utterance = new SpeechSynthesisUtterance(textToSpeak);
+          activeUtteranceRef.current = utterance;
+
+          utterance.lang = 'zh-TW';
+
+          if (currentLine.speaker === '磨長老' || currentLine.speaker === '長老') {
+            utterance.pitch = 0.2; 
+            utterance.rate = 0.75; 
+          } else if (currentLine.speaker === '瑤思') {
+            utterance.pitch = 1.8; 
+            utterance.rate = 1.15; 
+          }
+
+          utterance.onend = () => {
+            if (activeUtteranceRef.current === utterance) {
+              setIsTTSFinished(true);
+            }
+          };
+          utterance.onerror = () => {
+            if (activeUtteranceRef.current === utterance) {
+              setIsTTSFinished(true);
+            }
+          };
+
+          const voices = window.speechSynthesis.getVoices();
+          const twVoices = voices.filter(v => v.lang.includes('zh'));
+          if (twVoices.length > 0) {
+            if (currentLine.speaker === '磨長老' || currentLine.speaker === '長老') {
+              const maleVoice = twVoices.find(v => v.name.toLowerCase().includes('male') || v.name.includes('Han'));
+              if (maleVoice) utterance.voice = maleVoice;
+            } else if (currentLine.speaker === '瑤思') {
+              const femaleVoice = twVoices.find(v => v.name.toLowerCase().includes('female') || v.name.includes('Xiaoxiao'));
+              if (femaleVoice) utterance.voice = femaleVoice;
+            }
+          }
+          window.speechSynthesis.speak(utterance);
+        } else {
+          setIsTTSFinished(true);
+        }
+      }, [lineIdx, phase, hasStarted, branchId]);
+
+      const currentLine = phase === 'MAIN' ? MAIN_DIALOGUE[lineIdx] : 
+                          phase === 'BRANCH' ? BRANCHES[branchId].lines[lineIdx] : null;
+
+      const { displayedText, isFinished, forceFinish } = useTypewriter(currentLine ? currentLine.text : '', 25);
+
+      const handleDialogClick = useCallback(() => {
+        if (phase === 'CHOICE' || phase === 'END' || isTransitioning) return;
+        if (!isFinished) {
+          forceFinish();
+          return;
+        }
+        if (phase === 'MAIN') {
+          if (lineIdx < MAIN_DIALOGUE.length - 1) {
+            setLineIdx(prev => prev + 1);
+          } else {
+            setPhase('CHOICE');
+          }
+        } else if (phase === 'BRANCH') {
+          if (lineIdx < BRANCHES[branchId].lines.length - 1) {
+            setLineIdx(prev => prev + 1);
+          } else {
+            setPhase('END');
+          }
+        }
+      }, [phase, isTransitioning, isFinished, lineIdx, branchId, forceFinish]);
+
+      useEffect(() => {
+        let timer;
+        if (isAutoPlay && isFinished && isTTSFinished && !isTransitioning && (phase === 'MAIN' || phase === 'BRANCH')) {
+          timer = setTimeout(() => handleDialogClick(), 800);
+        }
+        return () => clearTimeout(timer);
+      }, [isAutoPlay, isFinished, isTTSFinished, isTransitioning, phase, handleDialogClick]);
+
+      const startGame = () => {
+        setHasStarted(true);
+        setIsMusicPlaying(true);
+
+        // 解鎖手機語音限制
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          const unlockSpeech = new SpeechSynthesisUtterance('');
+          window.speechSynthesis.speak(unlockSpeech);
+        }
+
+        // 直接在點擊事件中發送 postMessage 播放音樂，這樣手機瀏覽器才會允許
+        if (isYoutube && iframeRef.current) {
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }), '*');
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo' }), '*');
+        } else if (audioRef.current) {
+          audioRef.current.volume = 1.0;
+          audioRef.current.play().catch(err => console.log(err));
+        }
+      };
+
+      const toggleMusic = (e) => {
+        if (e) e.stopPropagation();
+        if (isYoutube && iframeRef.current) {
+          if (isMusicPlaying) {
+            iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo' }), '*');
+            setIsMusicPlaying(false);
+          } else {
+            iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }), '*');
+            iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo' }), '*');
+            setIsMusicPlaying(true);
+          }
+        } else if (audioRef.current) {
+          if (audioRef.current.paused) {
+            audioRef.current.play().catch(err => console.log(err));
+            setIsMusicPlaying(true);
+          } else {
+            audioRef.current.pause();
+            setIsMusicPlaying(false);
+          }
+        }
+      };
+
+      const handleOptionClick = (id) => {
+        setIsTransitioning(true);
+        setIsAutoPlay(false); 
+        setTimeout(() => {
+          setBranchId(id);
+          setLineIdx(0);
+          setPhase('BRANCH');
+          setTimeout(() => setIsTransitioning(false), 300);
+        }, 1000);
+      };
+
+      const resetGame = () => {
+        setIsTransitioning(true);
+        setTimeout(() => {
+          setPhase('MAIN');
+          setLineIdx(0);
+          setBranchId(null);
+          setHoveredOption(null);
+          setIsAutoPlay(false);
+          setTimeout(() => setIsTransitioning(false), 300);
+        }, 1000);
+      };
+
+      const returnToChoice = () => {
+        setIsTransitioning(true);
+        setTimeout(() => {
+          setPhase('CHOICE');
+          setLineIdx(0);
+          setBranchId(null);
+          setHoveredOption(null);
+          setIsAutoPlay(false);
+          setTimeout(() => setIsTransitioning(false), 300);
+        }, 1000);
+      };
+
+      const getSpeakerColor = (speaker) => {
+        if (speaker === '磨長老' || speaker === '長老') return 'text-[#8b0000]'; 
+        if (speaker === '瑤思') return 'text-[#005c29]';   
+        return 'text-stone-800';
+      };
+
+      const getBgImage = () => {
+        if (phase === 'MAIN') return GAME_ASSETS.bgMain;
+        return GAME_ASSETS.bgBranch; 
+      };
+
+      const isShaking = phase === 'MAIN' && lineIdx === 4;
+      const isGreenFlash = phase === 'MAIN' && lineIdx === 10;
+      const isItemAcquired = phase === 'MAIN' && lineIdx === 12;
+
+      return (
+        <React.Fragment>
+          <style>{`
+            @keyframes shake {
+              0%, 100% { transform: translateX(0); }
+              10%, 30%, 50%, 70%, 90% { transform: translate(-4px, -2px) rotate(-1deg); }
+              20%, 40%, 60%, 80% { transform: translate(4px, 2px) rotate(1deg); }
+            }
+            .shake-effect {
+              animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+            }
+            .paper-texture {
+              background-color: #f4ecd8;
+              background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E");
+              box-shadow: inset 0 0 40px rgba(139, 69, 19, 0.15), 0 10px 30px rgba(0,0,0,0.5);
+            }
+            @keyframes greenFlash {
+              0% { opacity: 0; background-color: transparent; }
+              20% { opacity: 1; background-color: rgba(34, 197, 94, 0.4); }
+              100% { opacity: 0; background-color: transparent; }
+            }
+            .animate-green-flash {
+              animation: greenFlash 1.5s ease-out forwards;
+            }
+            @keyframes sway {
+              0%, 100% { transform: rotate(-6deg); }
+              50% { transform: rotate(6deg); }
+            }
+            @keyframes floatToken {
+              0%, 100% { transform: translateY(0); }
+              50% { transform: translateY(-10px); }
+            }
+            .animate-sway {
+              animation: sway 2.5s ease-in-out infinite;
+            }
+            .animate-float {
+              animation: floatToken 3.5s ease-in-out infinite;
+            }
+            @keyframes spin-slow {
+              100% { transform: rotate(360deg); }
+            }
+            .animate-spin-slow {
+              animation: spin-slow 8s linear infinite;
+            }
+          `}</style>
+          
+          <div className={`min-h-screen w-full bg-stone-950 overflow-hidden relative font-serif select-none text-stone-200 ${isShaking ? 'shake-effect' : ''}`}>
+            
+            {isItemAcquired && (
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/80 backdrop-blur-md px-16 py-10 border-2 border-[#d4af37] rounded-lg shadow-[0_0_60px_rgba(212,175,55,0.4)] animate-in zoom-in spin-in-6 duration-500">
+                <div className="absolute inset-0 bg-gradient-to-tr from-[#d4af37]/20 to-transparent animate-pulse rounded-lg" />
+                <span className="text-7xl mb-4 drop-shadow-[0_0_20px_rgba(255,255,255,0.9)] animate-bounce">🪓</span>
+                <h2 className="text-[#d4af37] font-bold text-3xl tracking-[0.2em] mb-2 drop-shadow-md">獲得物品</h2>
+                <span className="text-white text-xl tracking-widest font-medium">生鏽的鐵斧 x 1</span>
+                <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle,rgba(212,175,55,0.2)_0%,transparent_70%)] animate-spin-slow pointer-events-none" />
+              </div>
+            )}
+
+            {isGreenFlash && (
+              <div className="absolute inset-0 z-30 pointer-events-none animate-green-flash mix-blend-screen bg-gradient-to-t from-green-500/60 to-transparent" />
+            )}
+
+            <div className={`absolute inset-0 bg-black z-40 transition-opacity duration-1000 pointer-events-none flex items-center justify-center ${isTransitioning ? 'opacity-100' : 'opacity-0'}`}>
+              {isTransitioning && <span className="text-[#d4af37] tracking-widest text-xl animate-pulse">命運轉動中...</span>}
+            </div>
+
+            {!hasStarted && (
+              <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm gap-8">
+                <h1 className="text-4xl text-[#d4af37] tracking-[0.3em] font-bold shadow-black drop-shadow-lg">旗山藥劑科奇遇</h1>
+                <button 
+                  onClick={startGame}
+                  className="relative flex flex-col items-center justify-start pt-6 w-32 h-48 bg-gradient-to-b from-[#8b2500] via-[#631800] to-[#3d0e00] border-[6px] border-[#d4af37] border-double rounded-t-full rounded-b-lg shadow-[0_0_30px_rgba(212,175,55,0.4)] hover:shadow-[0_0_50px_rgba(212,175,55,0.8)] transition-all duration-300 animate-float group mt-8 cursor-pointer"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none rounded-t-full rounded-b-lg" />
+                  <div className="absolute -top-3 w-6 h-6 rounded-full border-2 border-[#d4af37] bg-black/60 shadow-inner flex items-center justify-center z-20">
+                    <div className="w-1.5 h-16 bg-gradient-to-b from-[#ff3333] to-[#b22222] absolute -top-14 rounded-full animate-sway origin-bottom shadow-md" style={{ animationDelay: '0.1s' }} />
+                    <div className="w-1 h-14 bg-gradient-to-b from-[#ff5555] to-[#8b0000] absolute -top-12 -left-1 rounded-full animate-sway origin-bottom opacity-80" style={{ animationDelay: '0.4s' }} />
+                  </div>
+                  <div className="absolute top-10 w-full flex flex-col gap-1 px-2 z-10">
+                    <div className="h-[2px] w-full bg-[#d4af37]/60" />
+                    <div className="h-[1px] w-full bg-[#d4af37]/30" />
+                  </div>
+                  <div className="mt-5 mb-2 w-8 h-8 rounded-full border border-[#d4af37]/50 flex justify-center items-center bg-[#d4af37]/10 z-10">
+                    <span className="text-[#d4af37] text-sm font-bold">令</span>
+                  </div>
+                  <div className="flex gap-2 text-[#d4af37] font-black z-10 mt-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                    <div className="flex flex-col gap-1 items-center">
+                      <span className="text-3xl">江</span>
+                      <span className="text-3xl">湖</span>
+                    </div>
+                    <div className="flex flex-col gap-1 items-center">
+                      <span className="text-3xl">進</span>
+                      <span className="text-3xl">入</span>
+                    </div>
+                  </div>
+                  <div className="absolute -bottom-14 flex gap-1.5 items-start z-0">
+                    <div className="w-1 h-12 bg-gradient-to-b from-[#b22222] to-[#ff3333] rounded-b-full shadow-lg animate-sway origin-top" style={{ animationDelay: '0.0s' }} />
+                    <div className="w-1.5 h-16 bg-gradient-to-b from-[#8b0000] to-[#ff4444] rounded-b-full shadow-lg animate-sway origin-top" style={{ animationDelay: '0.3s' }} />
+                    <div className="w-1 h-10 bg-gradient-to-b from-[#b22222] to-[#ff3333] rounded-b-full shadow-lg animate-sway origin-top" style={{ animationDelay: '0.6s' }} />
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* 靜態載入 iframe，避免手機點擊時重新載入造成播放被阻擋 */}
+            {isYoutube ? (
+              <iframe
+                ref={iframeRef}
+                className="absolute inset-0 w-full h-full opacity-0 pointer-events-none -z-50"
+                src={`https://www.youtube.com/embed/${youtubeId}?enablejsapi=1&playsinline=1&loop=1&playlist=${youtubeId}&controls=0`}
+                allow="autoplay; encrypted-media"
+                title="YouTube background music"
+                onLoad={() => {
+                  if (hasStarted && isMusicPlaying) {
+                    iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }), '*');
+                    iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo' }), '*');
+                  }
+                }}
+              />
+            ) : (
+              <audio ref={audioRef} src={GAME_ASSETS.bgm} loop onPlay={() => setIsMusicPlaying(true)} onPause={() => setIsMusicPlaying(false)} />
+            )}
+
+            <audio ref={coughAudioRef} src={GAME_ASSETS.sfxCough} preload="auto" />
+            <audio ref={pageTurnAudioRef} src={GAME_ASSETS.sfxPageTurn} preload="auto" />
+
+            <div className="absolute inset-0 pointer-events-none">
+              <img src={getBgImage()} alt="場景" className="absolute inset-0 w-full h-full object-cover scale-105 transition-all duration-1000" onError={(e) => { e.target.style.opacity = 0.3; }} />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/50" />
+            </div>
+
+            <div className="absolute top-8 left-8 z-10 pointer-events-none">
+              <div className="text-stone-300 text-sm tracking-widest mb-1 flex items-center gap-2">
+                <span>第一章</span> <span>旗山醫院藥劑科</span>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <div className="w-2 h-2 rotate-45 bg-[#d4af37]" />
+                <h1 className="text-xl tracking-widest text-[#d4af37] font-bold drop-shadow-md">
+                  {phase === 'MAIN' ? '前往旗山鎮' : '命運的抉擇'}
+                </h1>
+              </div>
+            </div>
+
+            <div className="absolute top-8 right-8 z-20 flex gap-4">
+              {(phase === 'MAIN' || phase === 'BRANCH') && hasStarted && (
+                <button onClick={(e) => { e.stopPropagation(); setIsAutoPlay(!isAutoPlay); }} className={`flex items-center gap-2 bg-black/50 hover:bg-black/80 border ${isAutoPlay ? 'border-[#d4af37]' : 'border-[#d4af37]/30'} px-3 py-2 transition-all duration-300 group rounded-sm shadow-lg backdrop-blur-sm cursor-pointer`}>
+                  {isAutoPlay ? <IconPlayCircle className="w-5 h-5 text-[#d4af37]" /> : <IconPauseCircle className="w-5 h-5 text-stone-500" />}
+                  <span className={`tracking-widest text-sm font-bold ${isAutoPlay ? 'text-[#d4af37]' : 'text-stone-500'}`}>
+                    {isAutoPlay ? '自動: 開' : '自動: 關'}
+                  </span>
+                </button>
+              )}
+              <button onClick={toggleMusic} className="flex items-center gap-2 bg-black/50 hover:bg-black/80 border border-[#d4af37]/30 px-3 py-2 transition-all duration-300 group rounded-sm shadow-lg backdrop-blur-sm cursor-pointer">
+                {isMusicPlaying ? <IconVolume2 className="w-5 h-5 text-[#d4af37]" /> : <IconVolumeX className="w-5 h-5 text-stone-500" />}
+                <span className={`tracking-widest text-sm ${isMusicPlaying ? 'text-[#d4af37]' : 'text-stone-500'}`}>
+                  {isMusicPlaying ? '音樂開啟' : '音樂關閉'}
+                </span>
+              </button>
+            </div>
+
+            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 w-full max-w-2xl px-4 z-20 flex flex-col gap-6">
+              {(phase === 'MAIN' || phase === 'BRANCH') && (
+                <div onClick={handleDialogClick} className="paper-texture px-8 py-8 relative border-2 border-[#8b4513]/40 cursor-pointer hover:brightness-105 transition-all group rounded-sm">
+                  <div className="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-[#8b4513]/40" />
+                  <div className="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-[#8b4513]/40" />
+                  <div className="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-[#8b4513]/40" />
+                  <div className="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-[#8b4513]/40" />
+
+                  {currentLine?.avatar && (
+                    <img 
+                      src={currentLine.avatar} 
+                      alt={currentLine.speaker} 
+                      className="absolute bottom-0 -left-8 md:-left-20 w-44 md:w-80 h-auto max-h-[300px] md:max-h-[450px] object-contain object-bottom pointer-events-none drop-shadow-[2px_2px_15px_rgba(0,0,0,0.6)] z-20 transition-all duration-300" 
+                      onError={(e) => { e.target.style.display='none'; }} 
+                    />
+                  )}
+
+                  <div className={`relative z-30 w-full flex flex-col ${currentLine?.avatar ? 'pl-36 md:pl-56' : ''}`}>
+                    <div className={`text-xl mb-4 tracking-widest font-bold ${getSpeakerColor(currentLine?.speaker)} drop-shadow-sm`}>
+                      {currentLine?.speaker}
+                    </div>
+                    
+                    <div className="text-lg md:text-xl text-stone-800 tracking-wider leading-relaxed whitespace-pre-wrap min-h-[90px] font-medium">
+                      {displayedText}
+                      {!isFinished && <span className="inline-block w-2 h-4 bg-stone-600 ml-1 animate-pulse align-middle" />}
+                    </div>
+                  </div>
+
+                  {isFinished && !isAutoPlay && (
+                    <div className="absolute bottom-4 right-6 flex items-center gap-1 text-[#8b4513]/70 group-hover:text-[#8b4513] transition-colors animate-bounce">
+                      <span className="text-sm tracking-widest font-bold">點擊繼續</span>
+                      <IconChevronDown className="w-4 h-4" />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {phase === 'CHOICE' && (
+                <div className="flex flex-col gap-2 animate-in fade-in slide-in-from-bottom-4 duration-300 w-full bg-black/80 p-6 backdrop-blur-md shadow-2xl border-t-2 border-[#d4af37]/50 rounded-sm">
+                  <div className="text-center text-[#d4af37] mb-6 tracking-widest text-sm opacity-90 font-bold">
+                    ── 命運的分歧點 ──
+                  </div>
+                  {Object.entries(BRANCHES).map(([id, branch]) => (
+                    <button 
+                      key={id}
+                      onMouseEnter={() => {
+                        setHoveredOption(id);
+                        if (pageTurnAudioRef.current) {
+                          pageTurnAudioRef.current.currentTime = 0;
+                          pageTurnAudioRef.current.play().catch(e => console.log("音效播放失敗:", e));
+                        }
+                      }}
+                      onMouseLeave={() => setHoveredOption(null)}
+                      onClick={() => handleOptionClick(id)}
+                      className="group relative flex items-center w-full px-8 py-4 transition-all duration-200 border-b border-white/10 last:border-0 hover:bg-[#d4af37]/10"
+                    >
+                      <div className="w-8 flex justify-start items-center">
+                        <IconArrowRight className={`w-5 h-5 text-[#d4af37] transition-all duration-200 ${hoveredOption === id ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4'}`} />
+                      </div>
+                      <span className={`text-left text-lg tracking-wider transition-colors duration-200 relative z-10 ${hoveredOption === id ? 'text-[#d4af37] font-bold scale-105' : 'text-stone-300'}`}>
+                        {branch.title}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {phase === 'END' && (
+                <div className="flex flex-col items-center gap-6 mt-4 animate-in fade-in zoom-in duration-500 paper-texture p-8 shadow-2xl border-4 border-[#8b4513]/40 text-center rounded-sm relative overflow-hidden">
+                  <div className="text-stone-800 tracking-widest text-lg font-medium z-10">
+                    <span className="text-[#8b0000] block mb-3 font-bold text-2xl border-b-2 border-[#8b4513]/20 pb-2">
+                      {BRANCHES[branchId]?.ending?.title || "【 旗山醫院藥劑科真實招募 】"}
+                    </span>
+                    {BRANCHES[branchId]?.ending?.desc}
+                  </div>
+
+                  <a href="https://www.104.com.tw/job/71mf4?jobsource=google" target="_blank" rel="noreferrer" className="flex items-center justify-center gap-3 bg-[#8b0000] hover:bg-[#a50000] text-[#ffd700] px-8 py-4 transition-all duration-300 group rounded-sm shadow-lg border-2 border-[#ffd700]/50 z-10">
+                    <IconExternalLink className="w-6 h-6 group-hover:scale-110 transition-transform" />
+                    <span className="tracking-widest text-xl font-bold">前往 104 投遞拜師帖</span>
+                  </a>
+                  
+                  <div className="flex flex-col sm:flex-row gap-6 mt-4 z-10">
+                    <button onClick={returnToChoice} className="text-stone-600 hover:text-[#8b0000] tracking-widest text-sm underline underline-offset-4 transition-colors font-bold">
+                      [ 時光倒流：重新抉擇 ]
+                    </button>
+                    <button onClick={resetGame} className="text-stone-600 hover:text-[#8b0000] tracking-widest text-sm underline underline-offset-4 transition-colors font-bold">
+                      [ 輪迴重啟：再歷一次劇情 ]
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </React.Fragment>
+      );
+    }
+
+    // 將 React 元件渲染到畫面上
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
